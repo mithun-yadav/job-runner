@@ -31,6 +31,7 @@ model User {
   scores       Score[]
   applications Application[]
   events       Event[]
+  apiUsage     ApiUsage[]
 
   @@map("users")
 }
@@ -139,4 +140,20 @@ model Event {
 
   @@index([userId, applicationId, at])
   @@map("events")
+}
+
+model ApiUsage {
+  id                 String   @id @default(uuid())
+  userId             String   @map("user_id")
+  task               String
+  model              String
+  inputTokens        Int      @map("input_tokens")
+  outputTokens       Int      @map("output_tokens")
+  cacheReadTokens    Int      @map("cache_read_tokens")
+  cacheWrittenTokens Int      @map("cache_written_tokens")
+  at                 DateTime @default(now())
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, at])
+  @@map("api_usage")
 }

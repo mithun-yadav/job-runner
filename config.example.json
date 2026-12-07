@@ -2,5 +2,9 @@
   "dataDir": "data",
   "dailyCap": 15,
   "fitThreshold": 75,
-  "logLevel": "info"
+  "logLevel": "info",
+  "companiesFile": "companies.yml",
+  "models": {
+    "score": "claude-haiku-4-5-20251001"
+  }
 }

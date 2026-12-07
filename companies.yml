@@ -1,0 +1,6 @@
+# Public ATS board token -> company display name.
+greenhouse:
+  stripe: Stripe
+lever:
+  palantir: Palantir
+lever-eu:

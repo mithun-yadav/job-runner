@@ -11,6 +11,10 @@ const schema = z.strictObject({
   dailyCap: dailyCap.default(15),
   fitThreshold: fitThreshold.default(75),
   logLevel: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
+  companiesFile: z.string().min(1).default('companies.yml'),
+  models: z.strictObject({
+    score: z.string().trim().min(1).default('claude-haiku-4-5-20251001'),
+  }).default({ score: 'claude-haiku-4-5-20251001' }),
 });
 
 export class UserError extends Error {}
@@ -36,6 +40,7 @@ export async function loadConfig(env = process.env, cwd = process.cwd()) {
     dataDir: env.JOBAGENT_DATA_DIR
       ? resolve(cwd, env.JOBAGENT_DATA_DIR)
       : resolve(dirname(path), result.data.dataDir),
+    companiesFile: resolve(dirname(path), result.data.companiesFile),
   };
 }
 

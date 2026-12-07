@@ -15,6 +15,7 @@
     "jobagent": "node dist/cli.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
     "@prisma/client": "6.19.3",
     "commander": "13.1.0",
     "pino": "9.14.0",

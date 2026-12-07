@@ -1,0 +1,6 @@
+{
+  "dataDir": "data",
+  "dailyCap": 15,
+  "fitThreshold": 75,
+  "logLevel": "info"
+}

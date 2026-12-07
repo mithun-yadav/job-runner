@@ -1,0 +1,29 @@
+{
+  "name": "jobagent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "bin": {
+    "jobagent": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "prisma generate && tsc",
+    "test": "pnpm run build && vitest run",
+    "jobagent": "node dist/cli.js"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3",
+    "commander": "13.1.0",
+    "pino": "9.14.0",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.41",
+    "prisma": "6.19.3",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}

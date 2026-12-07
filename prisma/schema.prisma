@@ -1,0 +1,142 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./jobagent.sqlite"
+}
+
+enum Status {
+  discovered
+  manual
+  filtered_out
+  scored
+  queued
+  tailored
+  awaiting_approval
+  applying
+  submitted
+  needs_human
+  failed
+}
+
+model User {
+  id           String        @id @default(uuid())
+  name         String
+  createdAt    DateTime      @default(now()) @map("created_at")
+  profile      Profile?
+  resumes      Resume[]
+  jobs         Job[]
+  scores       Score[]
+  applications Application[]
+  events       Event[]
+
+  @@map("users")
+}
+
+model Profile {
+  userId String @id @map("user_id")
+  json   Json
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model Resume {
+  id         String @id @default(uuid())
+  userId     String @map("user_id")
+  label      String
+  sourcePath String @map("source_path")
+  parsedJson Json?  @map("parsed_json")
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sourcePath])
+  @@map("resumes")
+}
+
+model Job {
+  id            String        @id @default(uuid())
+  userId        String        @map("user_id")
+  source        String
+  externalId    String?       @map("external_id")
+  url           String
+  applyUrl      String?       @map("apply_url")
+  company       String
+  title         String
+  location      String
+  remote        Boolean?
+  salaryMin     Float?        @map("salary_min")
+  salaryMax     Float?        @map("salary_max")
+  currency      String?
+  description   String
+  atsType       String?       @map("ats_type")
+  status        Status        @default(discovered)
+  discoveredAt  DateTime      @default(now()) @map("discovered_at")
+  dedupeHash    String?       @map("dedupe_hash")
+  details       Json?
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  score         Score?
+  application   Application?
+
+  @@unique([userId, id])
+  @@unique([userId, url])
+  @@unique([userId, dedupeHash])
+  @@index([userId, status])
+  @@map("jobs")
+}
+
+model Score {
+  jobId          String   @id @map("job_id")
+  userId         String   @map("user_id")
+  fitScore       Int      @map("fit_score")
+  matchedSkills  Json     @map("matched_skills")
+  missingSkills  Json     @map("missing_skills")
+  redFlags       Json     @map("red_flags")
+  seniorityMatch String?  @map("seniority_match")
+  rationale      String
+  model          String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job            Job      @relation(fields: [userId, jobId], references: [userId, id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+  @@index([userId, fitScore])
+  @@map("scores")
+}
+
+model Application {
+  id                 String    @id @default(uuid())
+  jobId              String    @unique @map("job_id")
+  userId             String    @map("user_id")
+  resumePath         String?   @map("resume_path")
+  coverLetter        String?   @map("cover_letter")
+  answersJson        Json?     @map("answers_json")
+  atsKeywordCoverage Float?    @map("ats_keyword_coverage")
+  status             Status
+  submittedAt        DateTime? @map("submitted_at")
+  error              String?
+  screenshotPath     String?   @map("screenshot_path")
+  confirmationPath   String?   @map("confirmation_path")
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job                Job       @relation(fields: [userId, jobId], references: [userId, id], onDelete: Cascade)
+  events             Event[]
+
+  @@unique([userId, id])
+  @@unique([userId, jobId])
+  @@index([userId, submittedAt])
+  @@map("applications")
+}
+
+model Event {
+  id            String      @id @default(uuid())
+  applicationId String      @map("application_id")
+  userId        String      @map("user_id")
+  type          String
+  payload       Json
+  at            DateTime    @default(now())
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  application   Application @relation(fields: [userId, applicationId], references: [userId, id], onDelete: Cascade)
+
+  @@index([userId, applicationId, at])
+  @@map("events")
+}

@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { transformJSONSchema } from '@anthropic-ai/sdk/lib/transform-json-schema';
 import type { Job, PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { UserError, type Config } from './config.js';
@@ -36,10 +37,9 @@ export const scoreSchema = z.strictObject({
 });
 
 const toolSchema = {
-  ...z.toJSONSchema(scoreSchema),
+  ...transformJSONSchema(z.toJSONSchema(scoreSchema)),
   type: 'object' as const,
 };
-delete toolSchema.$schema;
 
 function jobCountryCodes(location: string, relevant: string[]) {
   const aliases: Record<string, string[]> = {
@@ -50,6 +50,7 @@ function jobCountryCodes(location: string, relevant: string[]) {
   const ambiguous = /^(?:AL|AR|AZ|CA|CO|DE|GA|ID|IL|IN|LA|MA|MD|ME|MI|MN|MO|MS|MT|NE|NH|NJ|NM|NY|OH|OK|OR|PA|RI|SC|SD|TN|UT|VA|VT|WA|WI|WV|WY)$/;
   const locations = location.split(/[,;()/]|\s+[–—-]\s+/g).map(value => value.trim());
   return relevant.filter(code => (!ambiguous.test(code) && locations.includes(code))
+    || (code === 'US' && /(?:^|[\s,;()/-])US(?=$|[\s,;()/-])/.test(location))
     || [countryNames.of(code), ...(aliases[code] ?? [])].some(name => name && contains(location, name)));
 }
 
@@ -123,10 +124,12 @@ export async function classifyScore(db: PrismaClient, client: Anthropic, model: 
         : { type: 'auto', disable_parallel_tool_use: true },
     }, legacyHaiku ? { headers: { 'anthropic-version': '2023-06-01' } } : undefined);
   } catch (error) {
-    const status = error instanceof Anthropic.APIError ? error.status : undefined;
+    const apiError = error instanceof Anthropic.APIError ? error : undefined;
+    const status = apiError?.status;
+    const detail = apiError?.apiMessage?.replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
     throw new UserError(status === 401 || status === 403
       ? 'Anthropic rejected authentication. Check your API key and model access.'
-      : `Could not score a job with Anthropic${status ? ` (HTTP ${status})` : ''}. Unscored jobs remain available for retry.`);
+      : `Could not score a job with Anthropic${status ? ` (HTTP ${status})` : ''}${detail ? `: ${detail}` : ''}. Unscored jobs remain available for retry.`);
   }
   await db.apiUsage.create({ data: {
     userId: OWNER, task: 'score', model: response.model, inputTokens: response.usage.input_tokens,

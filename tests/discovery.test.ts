@@ -90,6 +90,8 @@ test('applies deterministic exclusions, salary, visa, location and seniority che
     expect(hardFilter({ ...job, remote: false }, profile)).toBe('Remote work not confirmed');
     expect(hardFilter({ ...job, location: 'Remote - United Kingdom' }, profile)).toBe('Excluded country');
     expect(hardFilter({ ...job, location: 'Remote - France' }, profile)).toBe('Outside target countries');
+    expect(hardFilter({ ...job, location: 'US-Remote' }, { ...profile, countries: ['IN'] })).toBe('Outside target countries');
+    expect(hardFilter({ ...job, location: 'Remote in the US' }, { ...profile, countries: ['IN'] })).toBe('Outside target countries');
     expect(hardFilter({ ...job, location: 'San Francisco, CA' }, profile)).toBeUndefined();
     expect(hardFilter({ ...job, location: 'Remote - Worldwide', description: 'We do not provide sponsorship.' }, profile)).toBe('Sponsorship unavailable');
     expect(hardFilter({ ...job, title: 'Junior Backend Engineer' }, profile)).toBe('Different seniority');
@@ -136,7 +138,29 @@ test('dedupes discovery, validates real SDK tool requests, and ranks eligible sc
     expect(calls).toHaveLength(3);
     expect(calls[0].body).toContain('"temperature":0');
     expect(calls[0].version).toBe('2023-06-01');
+    const requestPayload = JSON.parse(calls[0].body);
+    const schemaJson = JSON.stringify(requestPayload.tools[0].input_schema);
+    expect(requestPayload.tools[0].strict).toBe(true);
+    expect(schemaJson).not.toMatch(/"(?:minimum|maximum|minLength|maxLength|maxItems|\$schema)"/);
     expect(calls.map(c => c.body).join()).not.toMatch(/person@example|5551234|do not send|Should not ask Claude/);
+  });
+});
+
+test('surfaces Anthropic API error details on HTTP 400', async () => {
+  const dir = await temp();
+  const config = await loadConfig({}, dir);
+  vi.stubEnv('ANTHROPIC_API_KEY', 'test-only');
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(
+    JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low.' } }),
+    { status: 400, headers: { 'content-type': 'application/json' } },
+  )));
+  await withDb(config.dataDir, async db => {
+    await db.user.create({ data: { id: OWNER, name: 'Example', profile: { create: { json: profile } } } });
+    await saveJob(db, {
+      source: 'greenhouse', title: 'Senior Backend Engineer', company: 'Example',
+      url: 'https://job-boards.greenhouse.io/example/jobs/1', description: 'TypeScript.', status: 'discovered', remote: true, location: 'Remote - US',
+    });
+    await expect(scoreJobs(db, config, 1)).rejects.toThrow('HTTP 400): Your credit balance is too low.');
   });
 });
 
